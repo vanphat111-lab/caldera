@@ -20,7 +20,7 @@ curl -sX POST \
   -H "Authorization: Bearer $K" \
   -H "X-End-User-Id: user_1" \
   -H "Content-Type: application/json" \
-  -d '{"email": "me@icloud.com", "app_specific_password": "xxxx-xxxx-xxxx-xxxx"}' \
+  -d '{"email": "me@icloud.com", "appSpecificPassword": "xxxx-xxxx-xxxx-xxxx"}' \
   http://localhost:3000/v1/auth/apple/connect
 ```
 

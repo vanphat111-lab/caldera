@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { db } from "../db/client.js";
 import { calendarAccounts } from "../db/schema/index.js";
@@ -73,8 +73,71 @@ export async function buildProviderContext(
     calendarAccountId: row.id,
     email: row.email ?? undefined,
     caldavServerUrl: row.caldavServerUrl ?? undefined,
-    encryptedPassword: row.accessTokenEnc ?? undefined,
   };
+}
+
+export function saveConnectedAccount(endUserId: string, data: {
+  provider: "google" | "microsoft" | "apple";
+  providerAccountId: string;
+  email?: string;
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt?: Date;
+  scopes: string[];
+  caldavServerUrl?: string;
+}): string {
+  const refreshTokenEnc = data.refreshToken ? encrypt(data.refreshToken) : undefined;
+  const values = {
+    email: data.email ?? null,
+    accessTokenEnc: encrypt(data.accessToken),
+    accessTokenExp: data.expiresAt ?? null,
+    caldavServerUrl: data.caldavServerUrl ?? null,
+    scopes: data.scopes,
+    status: "active",
+    refreshFailCount: 0,
+    updatedAt: new Date(),
+  };
+  return db.transaction((tx) => {
+    if (data.provider === "apple") {
+      const [legacy, duplicate] = tx.select({ id: calendarAccounts.id })
+        .from(calendarAccounts)
+        .where(and(
+          eq(calendarAccounts.endUserId, endUserId),
+          eq(calendarAccounts.provider, data.provider),
+          sql`lower(${calendarAccounts.email}) = ${data.providerAccountId}`,
+          isNull(calendarAccounts.providerAccountId),
+        ))
+        .limit(2).all();
+      if (legacy && !duplicate) {
+        const existing = tx.select({ id: calendarAccounts.id }).from(calendarAccounts)
+          .where(and(
+            eq(calendarAccounts.endUserId, endUserId),
+            eq(calendarAccounts.provider, data.provider),
+            eq(calendarAccounts.providerAccountId, data.providerAccountId),
+          )).get();
+        if (!existing) {
+          tx.update(calendarAccounts).set({ providerAccountId: data.providerAccountId })
+            .where(eq(calendarAccounts.id, legacy.id)).run();
+        }
+      }
+    }
+
+    const account = tx.insert(calendarAccounts)
+      .values({
+        ...values,
+        id: uuidv7(),
+        endUserId,
+        provider: data.provider,
+        providerAccountId: data.providerAccountId,
+        refreshTokenEnc,
+      })
+      .onConflictDoUpdate({
+        target: [calendarAccounts.endUserId, calendarAccounts.provider, calendarAccounts.providerAccountId],
+        set: { ...values, refreshTokenEnc },
+      })
+      .returning({ id: calendarAccounts.id }).get();
+    return account.id;
+  }, { behavior: "immediate" });
 }
 
 export async function createCalDAVAccount(

@@ -80,10 +80,12 @@ export async function buildApp() {
   // Error handler
   registerErrorHandler(app as unknown as Parameters<typeof registerErrorHandler>[0]);
 
-  // Auth routes (partially public — URL generation needs API key)
-  await app.register(authUrlRoutes);
-  await app.register(authCallbackRoutes);
-  await app.register(appleConnectRoutes);
+  // The OAuth providers redirect to /v1. Keep earlier auth paths as aliases.
+  for (const prefix of ["/v1", ""]) {
+    await app.register(authUrlRoutes, { prefix });
+    await app.register(authCallbackRoutes, { prefix });
+    await app.register(appleConnectRoutes, { prefix });
+  }
 
   // API routes
   await app.register(accountsRoutes);

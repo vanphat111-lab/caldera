@@ -1,4 +1,3 @@
-import { decrypt } from "../../crypto/encryption.js";
 import type { ProviderContext } from "../types.js";
 import { withRetry } from "../../lib/retry.js";
 
@@ -9,7 +8,7 @@ export async function graphFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const token = decrypt(ctx.accessToken);
+  const token = ctx.accessToken;
   return withRetry(async () => {
     const res = await fetch(`${BASE}${path}`, {
       ...options,
