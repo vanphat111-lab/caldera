@@ -29,6 +29,7 @@ Content-Type: application/json
       "version": 7,
       "event": {
         "title": "Lịch học",
+        "color": "royalblue",
         "start": {"dateTime":"2026-12-21T07:00:00+07:00","timeZone":"Asia/Ho_Chi_Minh"},
         "end": {"dateTime":"2026-12-21T08:00:00+07:00","timeZone":"Asia/Ho_Chi_Minh"},
         "sourceUrl": "https://school.example.edu/course/125"
@@ -43,4 +44,12 @@ Send at most 100 changes with distinct UIDs per batch. Each UID has its own incr
 
 Caldera returns `202` after SQLite commits. It keeps the current source events even if the user has yet to enable a destination. Replay the same batch ID and content if a response is lost. Reusing a batch ID or event version with different content returns `409`. Older event versions are ignored.
 
-Delivery retries are tracked separately per calendar. Fix the account permissions and select the same calendar again to restart deliveries blocked by a permanent provider error. Google accepts event palette IDs `1`–`11` (or `colorId:<id>`) in the optional `color` field. CalDAV sends named colors and the source URL in the event. Outlook includes the source link in the description.
+Delivery retries are tracked separately per calendar. Fix the account permissions and select the same calendar again to restart deliveries blocked by a permanent provider error.
+
+## Event colors
+
+Send the optional `color` field as an opaque CSS color. UTHCalendar's existing names (`royalblue`, `crimson`, and `darkorange`) work directly. Hex values and numeric `rgb()` or `hsl()` values also work. Invalid, translucent, and context-dependent colors use the provider's default.
+
+- Google maps CSS colors to its event palette. The previous `colorId:<id>` format remains accepted for Google.
+- CalDAV sends the closest CSS3 name. Apple Calendar may display the destination calendar color.
+- Outlook maps colors to preset categories. Reconnect existing Outlook accounts to grant `MailboxSettings.ReadWrite` for category creation. If mailbox permissions are unavailable, the event is delivered with its existing or default color.

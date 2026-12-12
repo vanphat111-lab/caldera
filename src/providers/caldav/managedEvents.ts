@@ -1,6 +1,7 @@
 import ICAL from "ical.js";
 import { CalendarProviderError } from "../errors.js";
 import type { CreateEventInput, ManagedEventChange, ProviderContext } from "../types.js";
+import { caldavEventColor } from "./colors.js";
 
 function encodeEvent(uid: string, input: CreateEventInput, version: number) {
   const calendar = new ICAL.Component("vcalendar");
@@ -20,10 +21,11 @@ function encodeEvent(uid: string, input: CreateEventInput, version: number) {
   if (input.description) event.addPropertyWithValue("description", input.description);
   if (input.location?.displayName) event.addPropertyWithValue("location", input.location.displayName);
   if (input.sourceUrl) event.addPropertyWithValue("url", input.sourceUrl);
-  if (input.color && /^[a-z]+$/i.test(input.color)) {
+  const colorName = caldavEventColor(input.color);
+  if (colorName) {
     const color = new ICAL.Property("color");
     color.resetType("text");
-    color.setValue(input.color);
+    color.setValue(colorName);
     event.addProperty(color);
   }
   calendar.addSubcomponent(event);

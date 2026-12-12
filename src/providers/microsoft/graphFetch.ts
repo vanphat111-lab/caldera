@@ -32,12 +32,13 @@ export async function graphFetch<T>(
 export async function graphFetchAll<T>(
   ctx: ProviderContext,
   path: string,
+  options?: RequestInit,
 ): Promise<T[]> {
   const items: T[] = [];
   let url: string | undefined = path;
   while (url) {
     type PagedResponse = { value: T[]; "@odata.nextLink"?: string };
-    const res: PagedResponse = await graphFetch<PagedResponse>(ctx, url);
+    const res: PagedResponse = await graphFetch<PagedResponse>(ctx, url, options);
     items.push(...(res.value ?? []));
     // nextLink is a full URL; strip base prefix for relative call
     url = res["@odata.nextLink"]?.replace(BASE, "") ?? undefined;

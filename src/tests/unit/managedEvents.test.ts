@@ -15,6 +15,7 @@ const change: ManagedEventChange = {
   stableId: "a".repeat(64), providerEventId: null, version: 1,
   event: {
     title: "Học, phòng 1; thay đổi",
+    color: "royalblue",
     description: "Buổi học\nXem Moodle",
     start: { dateTime: "2026-12-21T07:00:00+07:00", timeZone: "Asia/Ho_Chi_Minh" },
     end: { dateTime: "2026-12-21T08:00:00+07:00", timeZone: "Asia/Ho_Chi_Minh" },
@@ -38,6 +39,7 @@ describe("provider writes for managed events", () => {
       calendarId: "google-cal",
       requestBody: expect.objectContaining({
         id: change.stableId,
+        colorId: "9",
         source: { title: "Source", url: change.event?.sourceUrl },
       }),
     }), expect.anything());
@@ -94,5 +96,39 @@ describe("provider writes for managed events", () => {
     await expect(writeMicrosoft(context, "secondary", change)).rejects.toMatchObject({ statusCode: 409 });
     await expect(writeMicrosoft(context, "secondary", change)).resolves.toBe("remote");
     expect(requests.mock.calls.filter(([, options]) => options.method === "POST")).toHaveLength(1);
+  });
+
+  it("creates an Outlook color category and preserves the user's existing categories", async () => {
+    const scoped = { ...context, calendarAccountId: "outlook-with-colors", scopes: ["MailboxSettings.ReadWrite"] };
+    const requests = vi.fn(async (url: string, options: RequestInit) => {
+      if (url.endsWith("/outlook/masterCategories")) {
+        if (options.method === "POST") {
+          expect(JSON.parse(String(options.body))).toEqual({ displayName: "Caldera Blue", color: "preset7" });
+          return Response.json({ id: "category", displayName: "Caldera Blue" }, { status: 201 });
+        }
+        return Response.json({ value: [] });
+      }
+      if (url.includes("$select=categories")) return Response.json({ categories: ["Personal", "Caldera Red"] });
+      expect(options.method).toBe("PATCH");
+      expect(JSON.parse(String(options.body)).categories).toEqual(["Personal", "Caldera Blue"]);
+      return Response.json({ id: "event-id" });
+    });
+    vi.stubGlobal("fetch", requests);
+    await writeMicrosoft(scoped, "secondary", { ...change, providerEventId: "event-id" });
+    await writeMicrosoft(scoped, "secondary", { ...change, providerEventId: "event-id", version: 2 });
+    expect(requests.mock.calls.filter(([url, options]) =>
+      url.endsWith("/outlook/masterCategories") && options.method === "POST")).toHaveLength(1);
+  });
+
+  it("continues the Outlook event write if category access is denied", async () => {
+    const scoped = { ...context, calendarAccountId: "outlook-color-denied", scopes: ["MailboxSettings.ReadWrite"] };
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options: RequestInit) => {
+      if (url.endsWith("/outlook/masterCategories")) return new Response(null, { status: 403 });
+      expect(options.method).toBe("PATCH");
+      expect(JSON.parse(String(options.body))).not.toHaveProperty("categories");
+      return Response.json({ id: "event-id" });
+    }));
+    await expect(writeMicrosoft(scoped, "secondary", { ...change, providerEventId: "event-id" }))
+      .resolves.toBe("event-id");
   });
 });

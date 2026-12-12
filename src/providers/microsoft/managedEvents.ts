@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { CalendarProviderError, providerStatus } from "../errors.js";
 import type { ManagedEventChange, ProviderContext } from "../types.js";
 import { graphFetch } from "./graphFetch.js";
+import { resolveOutlookEventColor, setOutlookEventColor } from "./colors.js";
 
 const managedIdProperty = "String {b3fd0c0a-71c9-4957-8e21-5daef8e299aa} Name CalderaManagedId";
 
@@ -44,16 +45,30 @@ export async function writeManagedEvent(ctx: ProviderContext, calendarId: string
     isAllDay: "date" in event.start,
     showAs: event.transparency === "transparent" ? "free" : "busy",
   };
+  const colorCategory = await resolveOutlookEventColor(ctx, event.color);
+  const patchEvent = async (id: string) => {
+    const path = `${collection}/${encodeURIComponent(id)}`;
+    let categories: string[] | undefined;
+    if (colorCategory !== undefined) {
+      try {
+        const existing = await request<{ categories?: string[] }>(`${path}?$select=categories`);
+        categories = setOutlookEventColor(existing.categories ?? [], colorCategory);
+      } catch (error) {
+        if (providerStatus(error) === 404) throw error;
+      }
+    }
+    await request(path, { method: "PATCH", body: JSON.stringify({ ...body, categories }) });
+  };
   if (eventId) {
     try {
-      await request(`${collection}/${encodeURIComponent(eventId)}`, { method: "PATCH", body: JSON.stringify(body) });
+      await patchEvent(eventId);
       return eventId;
     } catch (error) {
       if (providerStatus(error) !== 404) throw error;
       const found = await locate();
       if (found && found !== eventId) {
         eventId = found;
-        await request(`${collection}/${encodeURIComponent(found)}`, { method: "PATCH", body: JSON.stringify(body) });
+        await patchEvent(found);
         return eventId;
       }
     }
@@ -62,6 +77,7 @@ export async function writeManagedEvent(ctx: ProviderContext, calendarId: string
     method: "POST",
     body: JSON.stringify({
       ...body,
+      ...(colorCategory ? { categories: [colorCategory] } : {}),
       transactionId: createHash("sha256").update(`${stableId}:${change.version}`).digest("hex"),
       singleValueExtendedProperties: [{ id: managedIdProperty, value: stableId }],
     }),

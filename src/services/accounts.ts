@@ -71,6 +71,7 @@ export async function buildProviderContext(
   return {
     accessToken,
     calendarAccountId: row.id,
+    scopes: row.scopes,
     email: row.email ?? undefined,
     caldavServerUrl: row.caldavServerUrl ?? undefined,
   };

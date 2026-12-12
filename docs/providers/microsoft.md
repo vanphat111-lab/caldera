@@ -19,6 +19,7 @@ Go to *API permissions → Add a permission → Microsoft Graph → Delegated pe
 - `offline_access`
 - `User.Read`
 - `Calendars.ReadWrite`
+- `MailboxSettings.ReadWrite` (provisions Outlook categories for event colors)
 
 Click **Grant admin consent** (required for multi-tenant apps).
 

@@ -2,6 +2,7 @@ import type { calendar_v3 } from "googleapis";
 import { providerStatus } from "../errors.js";
 import type { ManagedEventChange, ProviderContext } from "../types.js";
 import { makeGoogleClient } from "./client.js";
+import { googleEventColor } from "./colors.js";
 
 export async function writeManagedEvent(ctx: ProviderContext, calendarId: string, change: ManagedEventChange) {
   const { event, stableId: eventId } = change;
@@ -14,7 +15,7 @@ export async function writeManagedEvent(ctx: ProviderContext, calendarId: string
     return null;
   }
 
-  const color = event.color?.match(/^(?:colorId:)?([1-9]|1[01])$/)?.[1];
+  const color = googleEventColor(event.color);
   const requestBody: calendar_v3.Schema$Event = {
     summary: event.title,
     start: event.start,

@@ -189,6 +189,7 @@ export interface ListEventsOptions {
 export interface ProviderContext {
   accessToken: string; // Decrypted credential for this provider call.
   calendarAccountId: string;
+  scopes?: readonly string[];
   email?: string;
   // for CalDAV providers
   caldavServerUrl?: string;

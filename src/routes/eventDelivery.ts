@@ -25,7 +25,7 @@ const eventSchema = z.object({
   start: z.union([day, timed]),
   end: z.union([day, timed]),
   transparency: z.enum(["opaque", "transparent"]).optional(),
-  color: z.string().max(40).optional(),
+  color: z.string().max(128).optional(),
   sourceUrl: z.string().max(2000).url().refine((value) => /^https?:\/\//i.test(value)).optional(),
 }).refine(({ start, end }) => {
   if ("date" in start) return "date" in end && end.date > start.date;
