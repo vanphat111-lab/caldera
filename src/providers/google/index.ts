@@ -1,3 +1,4 @@
+import { writeManagedEvent } from "./managedEvents.js";
 import type { CalendarProvider, ProviderCapabilities, ProviderContext, CreateEventInput, UpdateEventInput, ListEventsOptions, Watch, SubscribeOptions } from "../types.js";
 import { listCalendars, getCalendar } from "./calendars.js";
 import { listEvents, getEvent, createEvent, updateEvent, deleteEvent } from "./events.js";
@@ -19,6 +20,7 @@ const capabilities: ProviderCapabilities = {
 export const googleProvider: CalendarProvider = {
   name: "google",
   capabilities,
+  writeManagedEvent,
   listCalendars: (ctx: ProviderContext) => listCalendars(ctx),
   getCalendar: (ctx: ProviderContext, id: string) => getCalendar(ctx, id),
   listEvents: (ctx: ProviderContext, opts: ListEventsOptions) => listEvents(ctx, opts),

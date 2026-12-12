@@ -45,6 +45,10 @@ open http://localhost:3000/docs
 
 ---
 
+## Source event delivery
+
+[Send one batch to multiple connected calendars](docs/concepts/event-delivery.md).
+
 ## Provider setup
 
 - [Google Calendar](docs/providers/google.md) — GCP project + OAuth consent

@@ -12,6 +12,7 @@ import { calendarsRoutes } from "./routes/calendars.js";
 import { eventsRoutes } from "./routes/events.js";
 import { freeBusyRoutes } from "./routes/freeBusy.js";
 import { syncRoutes } from "./routes/sync.js";
+import { eventDeliveryRoutes } from "./routes/eventDelivery.js";
 import { webhooksRoutes } from "./routes/webhooks.js";
 import { availabilityRoutes } from "./routes/availability.js";
 import { providerWebhookRoutes } from "./routes/providerWebhook.js";
@@ -93,6 +94,7 @@ export async function buildApp() {
   await app.register(eventsRoutes);
   await app.register(freeBusyRoutes);
   await app.register(syncRoutes);
+  await app.register(eventDeliveryRoutes);
   await app.register(webhooksRoutes);
   await app.register(availabilityRoutes);
 
