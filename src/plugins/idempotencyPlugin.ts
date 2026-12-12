@@ -9,7 +9,7 @@ const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 async function idempotencyPlugin(app: FastifyInstance): Promise<void> {
   app.addHook("preHandler", async (req: FastifyRequest, reply: FastifyReply) => {
-    if (!MUTATION_METHODS.has(req.method)) return;
+    if (req.routeOptions.config.skipIdempotency || !MUTATION_METHODS.has(req.method)) return;
     const idKey = req.headers["idempotency-key"] as string | undefined;
     if (!idKey || !req.applicationId) return;
 
@@ -54,6 +54,10 @@ async function idempotencyPlugin(app: FastifyInstance): Promise<void> {
 export default fp(idempotencyPlugin, { name: "idempotency" });
 
 declare module "fastify" {
+  interface FastifyContextConfig {
+    skipIdempotency?: boolean;
+  }
+
   interface FastifyRequest {
     idempotencyKey?: string;
   }

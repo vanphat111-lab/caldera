@@ -159,9 +159,17 @@ export interface CreateEventInput {
   transparency?: UnifiedEvent["transparency"];
   reminders?: EventReminder[];
   color?: string;
+  sourceUrl?: string;
 }
 
 export type UpdateEventInput = Partial<CreateEventInput>;
+
+export interface ManagedEventChange {
+  stableId: string;
+  providerEventId: string | null;
+  version: number;
+  event: CreateEventInput | null;
+}
 
 // ─── List Options ────────────────────────────────────────────────────────────
 
@@ -179,12 +187,12 @@ export interface ListEventsOptions {
 // ─── Provider Context ────────────────────────────────────────────────────────
 
 export interface ProviderContext {
-  accessToken: string;
+  accessToken: string; // Decrypted credential for this provider call.
   calendarAccountId: string;
+  scopes?: readonly string[];
   email?: string;
   // for CalDAV providers
   caldavServerUrl?: string;
-  encryptedPassword?: string; // decrypt on use
 }
 
 // ─── Provider Capabilities ──────────────────────────────────────────────────
@@ -206,6 +214,7 @@ export interface CalendarProvider {
 
   listCalendars(ctx: ProviderContext): Promise<UnifiedCalendar[]>;
   getCalendar(ctx: ProviderContext, calendarId: string): Promise<UnifiedCalendar>;
+  writeManagedEvent?(ctx: ProviderContext, calendarId: string, change: ManagedEventChange): Promise<string | null>;
 
   listEvents(ctx: ProviderContext, opts: ListEventsOptions): Promise<Page<UnifiedEvent>>;
   getEvent(

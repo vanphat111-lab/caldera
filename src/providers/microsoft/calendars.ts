@@ -24,7 +24,7 @@ export async function listCalendars(ctx: ProviderContext): Promise<UnifiedCalend
 }
 
 export async function getCalendar(ctx: ProviderContext, calendarId: string): Promise<UnifiedCalendar> {
-  const c = await graphFetch<GraphCalendar>(ctx, `/me/calendars/${calendarId}?$select=id,name,hexColor,isDefaultCalendar,canEdit`);
+  const c = await graphFetch<GraphCalendar>(ctx, `/me/calendars/${encodeURIComponent(calendarId)}?$select=id,name,hexColor,isDefaultCalendar,canEdit`);
   return {
     id: c.id,
     providerCalendarId: c.id,

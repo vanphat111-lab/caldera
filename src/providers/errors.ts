@@ -30,3 +30,10 @@ export class NotFoundError extends CalendarProviderError {
     this.name = "NotFoundError";
   }
 }
+
+export function providerStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const failure = error as { statusCode?: unknown; status?: unknown; response?: { status?: unknown } };
+  const status = failure.statusCode ?? failure.status ?? failure.response?.status;
+  return typeof status === "number" ? status : undefined;
+}
