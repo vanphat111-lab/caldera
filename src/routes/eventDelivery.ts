@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { deliveryStatus, disableDestination, listDestinations, receiveEventBatch, setDestination } from "../services/eventDelivery.js";
+import { calendarCleanupStatus, requestCalendarCleanup } from "../services/calendarCleanup.js";
 
 const identifier = z.string().min(1).max(128);
 const destinationParams = z.object({ accountId: identifier });
@@ -42,6 +43,19 @@ const batchSchema = z.object({
 }).strict().refine(({ changes }) => new Set(changes.map(({ uid }) => uid)).size === changes.length);
 
 export async function eventDeliveryRoutes(app: FastifyInstance) {
+  const cleanupStatusPath = "/v1/sync/calendars/cleanup";
+  app.delete("/v1/sync/calendars", {
+    config: { skipIdempotency: true },
+    schema: { tags: ["Sync"], summary: "Delete the user's synced events and disconnect providers" },
+  }, async (req, reply) => {
+    const cleanup = requestCalendarCleanup(req.endUserId);
+    return reply.header("Location", cleanupStatusPath)
+      .code(cleanup.status === "completed" ? 200 : 202).send(cleanup);
+  });
+  app.get(cleanupStatusPath, {
+    schema: { tags: ["Sync"], summary: "Get the user's calendar cleanup status" },
+  }, async (req, reply) => reply.header("Cache-Control", "no-store").send(calendarCleanupStatus(req.endUserId)));
+
   app.get("/v1/sync/destinations", async (req) => ({
     destinations: listDestinations(req.endUserId),
     deliveries: deliveryStatus(req.endUserId),

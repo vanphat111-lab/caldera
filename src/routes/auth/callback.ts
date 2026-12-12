@@ -4,6 +4,7 @@ import * as googleOAuth from "../../providers/google/oauth.js";
 import * as msOAuth from "../../providers/microsoft/oauth.js";
 import { saveConnectedAccount } from "../../services/accounts.js";
 import { consumeOAuthState } from "../../services/oauthState.js";
+import { cleanupConflict, cleanupPhase, cleanupRequestTime } from "../../services/calendarCleanupState.js";
 
 const paramsSchema = z.object({ provider: z.enum(["google", "microsoft"]) });
 const querySchema = z.object({
@@ -34,10 +35,18 @@ export async function authCallbackRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: "OAuth authorization was not completed" });
     }
 
+    const phase = cleanupPhase(connection.endUserId);
+    if (phase === "revoking") throw cleanupConflict();
+    const cleanupAt = cleanupRequestTime(connection.endUserId);
+
     const oauth = provider === "google" ? googleOAuth : msOAuth;
     const tokens = await oauth.exchangeCode(code, connection.codeVerifier).catch(() => undefined);
     if (!tokens) {
       return reply.code(502).send({ error: "OAuth provider could not complete the connection" });
+    }
+
+    if (phase !== cleanupPhase(connection.endUserId) || cleanupAt !== cleanupRequestTime(connection.endUserId)) {
+      throw cleanupConflict();
     }
 
     const accountId = saveConnectedAccount(connection.endUserId, { provider, ...tokens });

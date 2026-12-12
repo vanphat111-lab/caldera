@@ -2,6 +2,7 @@ import { env } from "../../config/env.js";
 import { decrypt } from "../../crypto/encryption.js";
 import { z } from "zod";
 import { oauthCallbackUri } from "../../services/oauthState.js";
+import { CalendarProviderError } from "../errors.js";
 
 const SCOPES = [
   "openid",
@@ -9,6 +10,23 @@ const SCOPES = [
   "https://www.googleapis.com/auth/calendar",
   "https://www.googleapis.com/auth/calendar.events",
 ].join(" ");
+
+export async function revokeGoogleToken(token: string): Promise<"revoked" | "already_revoked"> {
+  const response = await fetch("https://oauth2.googleapis.com/revoke", {
+    method: "POST",
+    body: new URLSearchParams({ token }),
+    signal: AbortSignal.timeout(20_000),
+    redirect: "error",
+  });
+  if (response.ok) return "revoked";
+  if (response.status === 400) {
+    const data: unknown = await response.json().catch(() => undefined);
+    if (data && typeof data === "object" && "error" in data && data.error === "invalid_token") {
+      return "already_revoked";
+    }
+  }
+  throw new CalendarProviderError("Google token revocation failed", "google", response.status);
+}
 
 export function buildAuthUrl({ state, codeChallenge }: { state: string; codeChallenge: string }): string {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");

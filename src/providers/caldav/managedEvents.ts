@@ -57,7 +57,9 @@ export async function writeManagedEvent(ctx: ProviderContext, calendarId: string
     }
   } else {
     await existing.body?.cancel();
-    if (existing.status !== 404) throw new CalendarProviderError("CalDAV lookup failed", "caldav", existing.status);
+    if (existing.status !== 404 && (change.event || existing.status !== 410)) {
+      throw new CalendarProviderError("CalDAV lookup failed", "caldav", existing.status);
+    }
   }
 
   if (!change.event && !existing.ok) return null;
@@ -72,7 +74,7 @@ export async function writeManagedEvent(ctx: ProviderContext, calendarId: string
       })
     : await request({ method: "DELETE", headers: { "If-Match": etag } });
   await result.body?.cancel();
-  if (!result.ok && (change.event || result.status !== 404)) {
+  if (!result.ok && (change.event || ![404, 410].includes(result.status))) {
     throw new CalendarProviderError("CalDAV write failed", "caldav", result.status);
   }
   return change.event ? change.stableId : null;

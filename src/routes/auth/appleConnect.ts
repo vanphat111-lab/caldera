@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { makeCalDAVClient } from "../../providers/caldav/client.js";
 import { saveConnectedAccount } from "../../services/accounts.js";
+import { cleanupConflict, cleanupPhase, cleanupRequestTime } from "../../services/calendarCleanupState.js";
 
 const serverUrl = "https://caldav.icloud.com";
 const bodySchema = z.object({
@@ -40,6 +41,9 @@ export async function appleConnectRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: "Provide one app-specific password" });
     }
 
+    const phase = cleanupPhase(req.endUserId);
+    if (phase === "revoking") throw cleanupConflict();
+    const cleanupAt = cleanupRequestTime(req.endUserId);
     const client = makeCalDAVClient({
       calendarAccountId: "",
       accessToken: password,
@@ -51,6 +55,10 @@ export async function appleConnectRoutes(app: FastifyInstance) {
       await client.fetchCalendars();
     } catch {
       return reply.code(401).send({ error: "Invalid Apple credentials" });
+    }
+
+    if (phase !== cleanupPhase(req.endUserId) || cleanupAt !== cleanupRequestTime(req.endUserId)) {
+      throw cleanupConflict();
     }
 
     const accountId = saveConnectedAccount(req.endUserId, {

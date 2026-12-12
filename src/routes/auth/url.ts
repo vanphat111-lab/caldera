@@ -4,6 +4,7 @@ import { env } from "../../config/env.js";
 import * as googleOAuth from "../../providers/google/oauth.js";
 import * as msOAuth from "../../providers/microsoft/oauth.js";
 import { createOAuthState } from "../../services/oauthState.js";
+import { cleanupConflict, cleanupPhase } from "../../services/calendarCleanupState.js";
 
 const paramsSchema = z.object({ provider: z.enum(["google", "microsoft"]) });
 const querySchema = z.object({
@@ -56,6 +57,7 @@ export async function authUrlRoutes(app: FastifyInstance) {
     }
 
     const oauth = provider === "google" ? googleOAuth : msOAuth;
+    if (cleanupPhase(req.endUserId) === "revoking") throw cleanupConflict();
     const authorization = createOAuthState(req.endUserId, provider, redirect.href);
     return reply.send({ url: oauth.buildAuthUrl(authorization), provider });
   });

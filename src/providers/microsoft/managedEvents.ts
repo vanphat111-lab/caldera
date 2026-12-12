@@ -28,7 +28,16 @@ export async function writeManagedEvent(ctx: ProviderContext, calendarId: string
   if (!event) {
     if (eventId) {
       try { await request(`${collection}/${encodeURIComponent(eventId)}`, { method: "DELETE" }); }
-      catch (error) { if (providerStatus(error) !== 404) throw error; }
+      catch (error) {
+        if (providerStatus(error) !== 404) throw error;
+        if (change.providerEventId) {
+          const found = await locate();
+          if (found && found !== eventId) {
+            try { await request(`${collection}/${encodeURIComponent(found)}`, { method: "DELETE" }); }
+            catch (retryError) { if (providerStatus(retryError) !== 404) throw retryError; }
+          }
+        }
+      }
     }
     return null;
   }

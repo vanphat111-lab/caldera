@@ -7,6 +7,7 @@ import { CalendarProviderError, providerStatus } from "../providers/errors.js";
 import { getProvider } from "../providers/registry.js";
 import type { SourceEventInput } from "../providers/types.js";
 import { getCalendar } from "./calendars.js";
+import { assertNoCalendarCleanup } from "./calendarCleanupState.js";
 
 export type SourceEventChange =
   | { uid: string; version: number; operation: "upsert"; event: SourceEventInput }
@@ -31,6 +32,7 @@ export function listDestinations(endUserId: string) {
 }
 
 export async function setDestination(endUserId: string, accountId: string, calendarId: string) {
+  assertNoCalendarCleanup(endUserId);
   const ownsAccount = and(eq(calendarAccounts.id, accountId), eq(calendarAccounts.endUserId, endUserId));
   const account = db.select({ provider: calendarAccounts.provider, status: calendarAccounts.status })
     .from(calendarAccounts).where(ownsAccount).get();
@@ -51,6 +53,7 @@ export async function setDestination(endUserId: string, accountId: string, calen
   if (calendar.readOnly) throw requestError(422, "Calendar is read-only");
 
   return db.transaction((tx) => {
+    assertNoCalendarCleanup(endUserId);
     if (!tx.select({ id: calendarAccounts.id }).from(calendarAccounts).where(ownsAccount).get()) {
       throw requestError(404, "Account not found");
     }
@@ -86,6 +89,7 @@ export async function setDestination(endUserId: string, accountId: string, calen
 }
 
 export function disableDestination(endUserId: string, accountId: string) {
+  assertNoCalendarCleanup(endUserId);
   const owned = db.select({ id: calendarAccounts.id }).from(calendarAccounts)
     .where(and(eq(calendarAccounts.id, accountId), eq(calendarAccounts.endUserId, endUserId))).get();
   if (!owned) throw requestError(404, "Account not found");
@@ -106,6 +110,7 @@ export function receiveEventBatch(endUserId: string, source: string, batchId: st
       if (previous.hash !== hash) throw requestError(409, "Batch ID already used with different content");
       return { batch_id: batchId, duplicate: true };
     }
+    assertNoCalendarCleanup(endUserId);
     const destinations = tx.select({ id: calendarDestinations.id }).from(calendarDestinations)
       .innerJoin(calendarAccounts, eq(calendarAccounts.id, calendarDestinations.accountId))
       .where(and(
