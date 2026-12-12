@@ -6,28 +6,27 @@ import { sql } from "drizzle-orm";
 const DEFAULT_WINDOW_MS = 60_000;
 const DEFAULT_MAX = 1000;
 
-async function pgRateLimit(key: string, windowMs: number, max: number): Promise<boolean> {
-  const windowStart = new Date(Date.now() - windowMs);
-  const result = await db.execute(
+function sqliteRateLimit(key: string, windowMs: number, max: number): boolean {
+  const windowStart = Date.now() - windowMs;
+  const result = db.get<{ count: number }>(
     sql`
       INSERT INTO rate_limit_buckets (key, window_start, count)
-      VALUES (${key}, ${windowStart.toISOString()}, 1)
+      VALUES (${key}, ${windowStart}, 1)
       ON CONFLICT (key) DO UPDATE
         SET count = CASE
-          WHEN rate_limit_buckets.window_start < ${windowStart.toISOString()}
+          WHEN rate_limit_buckets.window_start < ${windowStart}
           THEN 1
           ELSE rate_limit_buckets.count + 1
         END,
         window_start = CASE
-          WHEN rate_limit_buckets.window_start < ${windowStart.toISOString()}
-          THEN ${windowStart.toISOString()}
+          WHEN rate_limit_buckets.window_start < ${windowStart}
+          THEN ${windowStart}
           ELSE rate_limit_buckets.window_start
         END
       RETURNING count
     `,
   );
-  const count = (result.rows[0] as { count: number } | undefined)?.count ?? 0;
-  return count <= max;
+  return (result?.count ?? 0) <= max;
 }
 
 async function rateLimitPlugin(app: FastifyInstance): Promise<void> {
@@ -37,7 +36,7 @@ async function rateLimitPlugin(app: FastifyInstance): Promise<void> {
     }
     const key = req.headers["authorization"] ?? req.ip;
     try {
-      const allowed = await pgRateLimit(String(key), DEFAULT_WINDOW_MS, DEFAULT_MAX);
+      const allowed = sqliteRateLimit(String(key), DEFAULT_WINDOW_MS, DEFAULT_MAX);
       if (!allowed) {
         return reply.status(429).send({ error: "rate_limit_exceeded", message: "Too many requests" });
       }

@@ -1,7 +1,8 @@
-import { pgTable, text, timestamp, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, text, uniqueIndex, index, integer } from "drizzle-orm/sqlite-core";
 import { calendarAccounts } from "./calendarAccounts.js";
 
-export const watches = pgTable(
+export const watches = sqliteTable(
   "watches",
   {
     id: text("id").primaryKey(),
@@ -13,9 +14,9 @@ export const watches = pgTable(
     providerResourceId: text("provider_resource_id"),
     // secret used as x-goog-channel-token (Google) and clientState (MS) — fixes Daily bug
     secret: text("secret").notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    renewedAt: timestamp("renewed_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    renewedAt: integer("renewed_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
   },
   (t) => [
     uniqueIndex("watches_channel_id_idx").on(t.providerChannelId),

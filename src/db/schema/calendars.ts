@@ -1,7 +1,8 @@
-import { pgTable, text, timestamp, jsonb, boolean, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, text, uniqueIndex, integer } from "drizzle-orm/sqlite-core";
 import { calendarAccounts } from "./calendarAccounts.js";
 
-export const calendars = pgTable(
+export const calendars = sqliteTable(
   "calendars",
   {
     id: text("id").primaryKey(),
@@ -11,12 +12,12 @@ export const calendars = pgTable(
     providerCalendarId: text("provider_calendar_id").notNull(),
     name: text("name"),
     color: text("color"),
-    isPrimary: boolean("is_primary").notNull().default(false),
-    readOnly: boolean("read_only").notNull().default(false),
+    isPrimary: integer("is_primary", { mode: "boolean" }).notNull().default(false),
+    readOnly: integer("read_only", { mode: "boolean" }).notNull().default(false),
     timezone: text("timezone"),
-    raw: jsonb("raw").notNull().default("{}"),
+    raw: text("raw", { mode: "json" }).$type<Record<string, unknown>>().notNull().default({}),
     etag: text("etag"),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
   },
   (t) => [
     uniqueIndex("calendars_account_provider_idx").on(

@@ -5,7 +5,7 @@ beforeAll(() => {
     "0000000000000000000000000000000000000000000000000000000000000000";
   process.env["STATE_HMAC_SECRET"] =
     "1111111111111111111111111111111111111111111111111111111111111111";
-  process.env["DATABASE_URL"] = "postgresql://localhost/test";
+  process.env["DATABASE_PATH"] = ":memory:";
   process.env["PUBLIC_BASE_URL"] = "http://localhost:3000";
   process.env["NODE_ENV"] = "test";
 });

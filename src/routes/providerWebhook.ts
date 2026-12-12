@@ -47,8 +47,8 @@ export async function providerWebhookRoutes(app: FastifyInstance): Promise<void>
       }
     }
 
-    // TODO: enqueue incremental sync job via pg-boss
-    app.log.info({ channelId, resourceState }, "google webhook received, sync enqueued");
+    // TODO: schedule incremental sync for this watch.
+    app.log.info({ channelId, resourceState }, "google webhook received");
 
     return reply.status(200).send();
   });

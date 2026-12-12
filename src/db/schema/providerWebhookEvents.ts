@@ -1,15 +1,16 @@
-import { pgTable, text, timestamp, jsonb, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, text, uniqueIndex, integer } from "drizzle-orm/sqlite-core";
 
-export const providerWebhookEvents = pgTable(
+export const providerWebhookEvents = sqliteTable(
   "provider_webhook_events",
   {
     id: text("id").primaryKey(),
     provider: text("provider").notNull(),
     providerChannelId: text("provider_channel_id").notNull(),
     messageId: text("message_id"),
-    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
-    processedAt: timestamp("processed_at", { withTimezone: true }),
-    payload: jsonb("payload"),
+    receivedAt: integer("received_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
+    processedAt: integer("processed_at", { mode: "timestamp_ms" }),
+    payload: text("payload", { mode: "json" }).$type<Record<string, unknown>>(),
   },
   (t) => [
     uniqueIndex("provider_webhook_events_dedup_idx").on(

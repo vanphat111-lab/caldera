@@ -11,23 +11,8 @@ jobs:
     name: Lint · Typecheck · Test
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: caldera_test
-          POSTGRES_USER: caldera
-          POSTGRES_PASSWORD: test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
-
     env:
-      DATABASE_URL: postgresql://caldera:test@localhost:5432/caldera_test
+      DATABASE_PATH: ":memory:"
       CALDERA_ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
       STATE_HMAC_SECRET: 1111111111111111111111111111111111111111111111111111111111111111
       PUBLIC_BASE_URL: http://localhost:3000
@@ -38,7 +23,7 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 12.25.1
 
       - uses: actions/setup-node@v4
         with:

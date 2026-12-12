@@ -7,8 +7,10 @@ git clone https://github.com/7GMA/caldera.git
 cd caldera
 pnpm install
 cp .env.example .env
-docker compose -f docker/docker-compose.yml up postgres -d
-pnpm db:migrate
+# Set the required values in .env and export them.
+set -a
+. ./.env
+set +a
 pnpm dev
 ```
 
