@@ -1,3 +1,4 @@
+import { writeManagedEvent } from "./managedEvents.js";
 import type { CalendarProvider, ProviderCapabilities } from "../types.js";
 import { listCalendars, getCalendar } from "./calendars.js";
 import { listEvents, getEvent, createEvent, updateEvent, deleteEvent } from "./events.js";
@@ -16,6 +17,7 @@ const capabilities: ProviderCapabilities = {
 export const appleProvider: CalendarProvider = {
   name: "apple",
   capabilities,
+  writeManagedEvent,
   listCalendars: (ctx) => listCalendars(ctx),
   getCalendar: (ctx, id) => getCalendar(ctx, id),
   listEvents: (ctx, opts) => listEvents(ctx, opts),
@@ -30,4 +32,6 @@ export const appleProvider: CalendarProvider = {
 export const caldavGenericProvider: CalendarProvider = {
   ...appleProvider,
   name: "caldav_generic",
+  listCalendars: (ctx) => listCalendars(ctx, false),
+  getCalendar: (ctx, id) => getCalendar(ctx, id, false),
 };

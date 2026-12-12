@@ -43,5 +43,5 @@ export async function unsubscribeWatch(ctx: ProviderContext, watch: Watch): Prom
       id: watch.providerChannelId,
       resourceId: watch.providerResourceId,
     },
-  }).catch(() => { /* best-effort */ });
+  }, { timeout: 20_000 });
 }

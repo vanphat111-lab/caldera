@@ -44,5 +44,7 @@ export async function renewWatch(ctx: ProviderContext, watch: Watch): Promise<Wa
 }
 
 export async function unsubscribeWatch(ctx: ProviderContext, watch: Watch): Promise<void> {
-  await graphFetch<void>(ctx, `/subscriptions/${watch.providerChannelId}`, { method: "DELETE" });
+  await graphFetch<void>(ctx, `/subscriptions/${watch.providerChannelId}`, {
+    method: "DELETE", signal: AbortSignal.timeout(20_000),
+  });
 }

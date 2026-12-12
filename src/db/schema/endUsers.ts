@@ -1,7 +1,8 @@
-import { pgTable, text, timestamp, jsonb, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { sqliteTable, text, uniqueIndex, index, integer } from "drizzle-orm/sqlite-core";
 import { applications } from "./applications.js";
 
-export const endUsers = pgTable(
+export const endUsers = sqliteTable(
   "end_users",
   {
     id: text("id").primaryKey(),
@@ -11,8 +12,8 @@ export const endUsers = pgTable(
     externalId: text("external_id").notNull(),
     email: text("email"),
     displayName: text("display_name"),
-    metadata: jsonb("metadata").notNull().default("{}"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    metadata: text("metadata", { mode: "json" }).$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(sql`(unixepoch() * 1000)`),
   },
   (t) => [
     uniqueIndex("end_users_application_external_idx").on(t.applicationId, t.externalId),

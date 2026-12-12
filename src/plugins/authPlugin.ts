@@ -3,6 +3,10 @@ import fp from "fastify-plugin";
 import { verifyApiKey, resolveEndUser } from "../services/auth.js";
 
 declare module "fastify" {
+  interface FastifyContextConfig {
+    oauthCallback?: boolean;
+  }
+
   interface FastifyRequest {
     applicationId: string;
     endUserId: string;
@@ -16,6 +20,8 @@ async function authPlugin(app: FastifyInstance) {
   app.decorateRequest("apiKeyId", "");
 
   app.addHook("onRequest", async (req: FastifyRequest, reply) => {
+    if (req.routeOptions.config.oauthCallback) return;
+
     // skip auth for health + docs + provider webhooks
     const skip = ["/healthz", "/readyz", "/metrics", "/docs", "/openapi.json", "/v1"];
     if (skip.some((p) => req.url === p || req.url.startsWith("/docs") || req.url.startsWith("/internal/"))) {
@@ -33,7 +39,7 @@ async function authPlugin(app: FastifyInstance) {
     }
 
     const externalId = req.headers["x-end-user-id"] as string | undefined;
-    if (!externalId) {
+    if (typeof externalId !== "string" || !externalId.trim()) {
       return reply.status(400).send({ error: "Missing X-End-User-Id header" });
     }
 

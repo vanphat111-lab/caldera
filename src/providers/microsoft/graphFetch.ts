@@ -1,4 +1,3 @@
-import { decrypt } from "../../crypto/encryption.js";
 import type { ProviderContext } from "../types.js";
 import { withRetry } from "../../lib/retry.js";
 
@@ -9,7 +8,7 @@ export async function graphFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const token = decrypt(ctx.accessToken);
+  const token = ctx.accessToken;
   return withRetry(async () => {
     const res = await fetch(`${BASE}${path}`, {
       ...options,
@@ -33,12 +32,13 @@ export async function graphFetch<T>(
 export async function graphFetchAll<T>(
   ctx: ProviderContext,
   path: string,
+  options?: RequestInit,
 ): Promise<T[]> {
   const items: T[] = [];
   let url: string | undefined = path;
   while (url) {
     type PagedResponse = { value: T[]; "@odata.nextLink"?: string };
-    const res: PagedResponse = await graphFetch<PagedResponse>(ctx, url);
+    const res: PagedResponse = await graphFetch<PagedResponse>(ctx, url, options);
     items.push(...(res.value ?? []));
     // nextLink is a full URL; strip base prefix for relative call
     url = res["@odata.nextLink"]?.replace(BASE, "") ?? undefined;

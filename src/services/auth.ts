@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { db } from "../db/client.js";
 import { apiKeys, applications, endUsers } from "../db/schema/index.js";
@@ -34,10 +34,11 @@ export async function resolveEndUser(
   applicationId: string,
   externalId: string,
 ): Promise<string> {
+  const userIdentity = and(eq(endUsers.applicationId, applicationId), eq(endUsers.externalId, externalId));
   const [existing] = await db
     .select({ id: endUsers.id })
     .from(endUsers)
-    .where(eq(endUsers.applicationId, applicationId))
+    .where(userIdentity)
     .limit(1);
   if (existing) return existing.id;
   const id = uuidv7();
@@ -45,7 +46,7 @@ export async function resolveEndUser(
   const [row] = await db
     .select({ id: endUsers.id })
     .from(endUsers)
-    .where(eq(endUsers.applicationId, applicationId))
+    .where(userIdentity)
     .limit(1);
   return row!.id;
 }

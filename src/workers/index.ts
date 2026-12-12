@@ -1,42 +1,45 @@
-import PgBoss from "pg-boss";
-import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
 import { runTokenRefresh } from "./tokenRefresh.js";
 import { renewExpiringWatches } from "./watchRenew.js";
 import { pollCalDAVAccounts } from "./calDavPoll.js";
 import { dispatchPendingWebhooks } from "./outboundWebhookDispatcher.js";
+import { dispatchEventDeliveries } from "./eventDelivery.js";
+import { processCalendarCleanups } from "../services/calendarCleanup.js";
 
-const boss = new PgBoss(env.DATABASE_URL);
+function startTask(name: string, intervalMs: number, run: () => Promise<void>) {
+  let timer: ReturnType<typeof setTimeout>;
+  let stopped = false;
+  let running: Promise<void> | undefined;
 
-boss.on("error", (err) => logger.error(err, "pg-boss error"));
+  const tick = () => {
+    running = run()
+      .catch((err) => logger.error({ err, task: name }, "Background task failed"))
+      .finally(() => {
+        running = undefined;
+        if (!stopped) timer = setTimeout(tick, intervalMs);
+      });
+  };
 
-await boss.start();
-logger.info("Caldera workers started");
+  timer = setTimeout(tick, 0);
 
-await boss.work("token-refresh", { pollingIntervalSeconds: 60 }, async () => {
-  await runTokenRefresh();
-});
+  return async () => {
+    stopped = true;
+    clearTimeout(timer);
+    await running;
+  };
+}
 
-await boss.work("watch-renew", { pollingIntervalSeconds: 300 }, async () => {
-  await renewExpiringWatches();
-});
+export function startWorkers(): () => Promise<void> {
+  const tasks = [
+    startTask("event-delivery", 1_000, dispatchEventDeliveries),
+    startTask("calendar-cleanup", 1_000, processCalendarCleanups),
+    startTask("token-refresh", 60_000, runTokenRefresh),
+    startTask("watch-renew", 300_000, renewExpiringWatches),
+    startTask("caldav-poll", 60_000, pollCalDAVAccounts),
+    startTask("webhook-dispatch", 60_000, dispatchPendingWebhooks),
+  ];
 
-await boss.work("caldav-poll", { pollingIntervalSeconds: 60 }, async () => {
-  await pollCalDAVAccounts();
-});
-
-await boss.work("webhook-dispatch", { pollingIntervalSeconds: 10 }, async () => {
-  await dispatchPendingWebhooks();
-});
-
-// Recurring schedules
-await boss.schedule("token-refresh", "* * * * *");
-await boss.schedule("watch-renew", "*/5 * * * *");
-await boss.schedule("caldav-poll", "* * * * *");
-await boss.schedule("webhook-dispatch", "* * * * *");
-
-process.on("SIGTERM", async () => {
-  logger.info("SIGTERM received, stopping workers");
-  await boss.stop();
-  process.exit(0);
-});
+  return async () => {
+    await Promise.all(tasks.map((stop) => stop()));
+  };
+}

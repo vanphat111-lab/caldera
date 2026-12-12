@@ -27,11 +27,11 @@ The plaintext key is shown only once at creation. Caldera stores a SHA-256 hash;
 ## OAuth flow
 
 ```
-GET /v1/auth/google/url?end_user_id=user_42&redirect_uri=https://yourapp.com/callback
+GET /v1/auth/google/url?redirect_uri=https://yourapp.com/callback
 → { "url": "https://accounts.google.com/o/oauth2/v2/auth?..." }
 ```
 
-The `state` parameter is HMAC-SHA256 signed with `STATE_HMAC_SECRET` and expires after 10 minutes.
+Send the API key and `X-End-User-Id` header when creating the authorization URL. Caldera binds a one-time OAuth state and PKCE verifier to that user and provider for up to 10 minutes. Redirect destinations use HTTPS or HTTP on a loopback host.
 
 After consent:
 ```
@@ -47,4 +47,4 @@ The format is: `version(1 byte) || iv(12 bytes) || auth_tag(16 bytes) || ciphert
 
 ## Token refresh
 
-A pg-boss cron job runs every minute, refreshing tokens expiring within 5 minutes. After 5 consecutive failures, the account status is set to `refresh_failed` and an outbound webhook `account.refresh_failed` is dispatched.
+The API process runs a background refresh task every minute for tokens expiring within five minutes. After five consecutive failures, it sets the account status to `refresh_failed`.

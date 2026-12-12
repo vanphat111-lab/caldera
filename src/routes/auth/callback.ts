@@ -1,77 +1,57 @@
 import type { FastifyInstance } from "fastify";
-import { eq, and } from "drizzle-orm";
-import { v7 as uuidv7 } from "uuid";
 import { z } from "zod";
 import * as googleOAuth from "../../providers/google/oauth.js";
 import * as msOAuth from "../../providers/microsoft/oauth.js";
-import { encrypt } from "../../crypto/encryption.js";
-import { db } from "../../db/client.js";
-import { calendarAccounts, endUsers } from "../../db/schema/index.js";
+import { saveConnectedAccount } from "../../services/accounts.js";
+import { consumeOAuthState } from "../../services/oauthState.js";
+import { cleanupConflict, cleanupPhase, cleanupRequestTime } from "../../services/calendarCleanupState.js";
 
 const paramsSchema = z.object({ provider: z.enum(["google", "microsoft"]) });
-const querySchema = z.object({ code: z.string(), state: z.string(), error: z.string().optional() });
+const querySchema = z.object({
+  state: z.string().min(1),
+  code: z.string().min(1).optional(),
+  error: z.string().min(1).optional(),
+});
 
 export async function authCallbackRoutes(app: FastifyInstance) {
-  app.get<{
-    Params: z.infer<typeof paramsSchema>;
-    Querystring: z.infer<typeof querySchema>;
-  }>("/auth/:provider/callback", async (req, reply) => {
-    const { provider } = paramsSchema.parse(req.params);
-    const { code, state, error } = querySchema.parse(req.query);
-
-    if (error) {
-      return reply.status(400).send({ error: `OAuth error: ${error}` });
+  app.get("/auth/:provider/callback", {
+    config: { oauthCallback: true },
+    logLevel: "silent",
+  }, async (req, reply) => {
+    reply.header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer");
+    const params = paramsSchema.safeParse(req.params);
+    const query = querySchema.safeParse(req.query);
+    if (!params.success || !query.success || (!query.data.code && !query.data.error)) {
+      return reply.code(400).send({ error: "Invalid OAuth callback" });
     }
 
-    const stateData =
-      provider === "google"
-        ? googleOAuth.verifyState(state)
-        : msOAuth.verifyState(state);
-
-    if (!stateData) {
-      return reply.status(400).send({ error: "Invalid or expired state" });
+    const { provider } = params.data;
+    const { state, code, error } = query.data;
+    const connection = consumeOAuthState(state, provider);
+    if (!connection) {
+      return reply.code(400).send({ error: "Invalid or expired OAuth state" });
+    }
+    if (error || !code) {
+      return reply.code(400).send({ error: "OAuth authorization was not completed" });
     }
 
-    const tokens =
-      provider === "google"
-        ? await googleOAuth.exchangeCode(code)
-        : await msOAuth.exchangeCode(code);
+    const phase = cleanupPhase(connection.endUserId);
+    if (phase === "revoking") throw cleanupConflict();
+    const cleanupAt = cleanupRequestTime(connection.endUserId);
 
-    // resolve end user row
-    const [userRow] = await db
-      .select({ id: endUsers.id })
-      .from(endUsers)
-      .where(
-        and(
-          eq(endUsers.applicationId, stateData.applicationId),
-          eq(endUsers.externalId, stateData.endUserId),
-        ),
-      )
-      .limit(1);
-
-    if (!userRow) {
-      return reply.status(400).send({ error: "End user not found" });
+    const oauth = provider === "google" ? googleOAuth : msOAuth;
+    const tokens = await oauth.exchangeCode(code, connection.codeVerifier).catch(() => undefined);
+    if (!tokens) {
+      return reply.code(502).send({ error: "OAuth provider could not complete the connection" });
     }
 
-    const accountId = uuidv7();
-    await db
-      .insert(calendarAccounts)
-      .values({
-        id: accountId,
-        endUserId: userRow.id,
-        provider,
-        email: tokens.email,
-        accessTokenEnc: encrypt(tokens.accessToken),
-        refreshTokenEnc: encrypt(tokens.refreshToken),
-        accessTokenExp: tokens.expiresAt,
-        scopes: tokens.scopes,
-        status: "active",
-      })
-      .onConflictDoNothing();
+    if (phase !== cleanupPhase(connection.endUserId) || cleanupAt !== cleanupRequestTime(connection.endUserId)) {
+      throw cleanupConflict();
+    }
 
-    // redirect to tenant's redirect_uri with account_id
-    const redirectUrl = new URL(stateData.redirectUri);
+    const accountId = saveConnectedAccount(connection.endUserId, { provider, ...tokens });
+    const redirectUrl = new URL(connection.redirectUri);
     redirectUrl.searchParams.set("account_id", accountId);
-    return reply.redirect(redirectUrl.toString());
+    return reply.redirect(redirectUrl.href);
   });
 }

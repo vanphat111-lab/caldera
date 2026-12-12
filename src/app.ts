@@ -12,6 +12,7 @@ import { calendarsRoutes } from "./routes/calendars.js";
 import { eventsRoutes } from "./routes/events.js";
 import { freeBusyRoutes } from "./routes/freeBusy.js";
 import { syncRoutes } from "./routes/sync.js";
+import { eventDeliveryRoutes } from "./routes/eventDelivery.js";
 import { webhooksRoutes } from "./routes/webhooks.js";
 import { availabilityRoutes } from "./routes/availability.js";
 import { providerWebhookRoutes } from "./routes/providerWebhook.js";
@@ -80,10 +81,12 @@ export async function buildApp() {
   // Error handler
   registerErrorHandler(app as unknown as Parameters<typeof registerErrorHandler>[0]);
 
-  // Auth routes (partially public — URL generation needs API key)
-  await app.register(authUrlRoutes);
-  await app.register(authCallbackRoutes);
-  await app.register(appleConnectRoutes);
+  // The OAuth providers redirect to /v1. Keep earlier auth paths as aliases.
+  for (const prefix of ["/v1", ""]) {
+    await app.register(authUrlRoutes, { prefix });
+    await app.register(authCallbackRoutes, { prefix });
+    await app.register(appleConnectRoutes, { prefix });
+  }
 
   // API routes
   await app.register(accountsRoutes);
@@ -91,6 +94,7 @@ export async function buildApp() {
   await app.register(eventsRoutes);
   await app.register(freeBusyRoutes);
   await app.register(syncRoutes);
+  await app.register(eventDeliveryRoutes);
   await app.register(webhooksRoutes);
   await app.register(availabilityRoutes);
 

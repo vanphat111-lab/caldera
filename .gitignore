@@ -8,3 +8,4 @@ coverage/
 *.log
 .pnpm-store/
 openapi/spec.yaml
+/data/
