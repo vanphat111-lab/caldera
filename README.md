@@ -23,13 +23,13 @@ Caldera gives you a single vendor-neutral HTTP API in front of all three major c
 ## Quickstart
 
 ```bash
-git clone https://github.com/7GMA/caldera.git
+git clone https://github.com/vanphat111-lab/caldera.git
 cd caldera
 cp .env.example .env
 # edit .env — set CALDERA_ENCRYPTION_KEY, STATE_HMAC_SECRET, PUBLIC_BASE_URL
 # and at least GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET for a first test
 
-docker compose -f docker/docker-compose.yml up --build
+docker compose --env-file .env -f docker/docker-compose.yml up -d
 
 curl http://localhost:3000/healthz
 # {"status":"ok"}

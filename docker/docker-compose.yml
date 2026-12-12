@@ -1,13 +1,12 @@
 services:
   api:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
+    image: ${CALDERA_IMAGE:-ghcr.io/vanphat111-lab/caldera:latest}
     env_file: ../.env
     environment:
       DATABASE_PATH: /data/caldera.sqlite
+      PORT: "3000"
     ports:
-      - "3000:3000"
+      - "${CALDERA_HOST_PORT:-3000}:3000"
     volumes:
       - caldera-data:/data
     healthcheck:
