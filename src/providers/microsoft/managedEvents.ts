@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { CalendarProviderError, providerStatus } from "../errors.js";
 import type { ManagedEventChange, ProviderContext } from "../types.js";
+import { endOrDefault } from "../eventTimes.js";
 import { graphFetch } from "./graphFetch.js";
 import { resolveOutlookEventColor, setOutlookEventColor } from "./colors.js";
 
@@ -41,7 +42,7 @@ export async function writeManagedEvent(ctx: ProviderContext, calendarId: string
     body: { contentType: "text", content: [event.description, event.sourceUrl].filter(Boolean).join("\n\n") },
     location: { displayName: event.location?.displayName ?? "" },
     start: time(event.start),
-    end: time(event.end),
+    end: time(endOrDefault(event)),
     isAllDay: "date" in event.start,
     showAs: event.transparency === "transparent" ? "free" : "busy",
   };

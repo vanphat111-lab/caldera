@@ -23,11 +23,12 @@ const eventSchema = z.object({
   description: z.string().max(4000).optional(),
   location: z.object({ displayName: z.string().max(500) }).optional(),
   start: z.union([day, timed]),
-  end: z.union([day, timed]),
+  end: z.union([day, timed]).optional(),
   transparency: z.enum(["opaque", "transparent"]).optional(),
   color: z.string().max(128).optional(),
   sourceUrl: z.string().max(2000).url().refine((value) => /^https?:\/\//i.test(value)).optional(),
 }).refine(({ start, end }) => {
+  if (end === undefined) return true;
   if ("date" in start) return "date" in end && end.date > start.date;
   return "dateTime" in end && Date.parse(end.dateTime) > Date.parse(start.dateTime);
 }, { message: "start and end need the same date type and end must be after start" });

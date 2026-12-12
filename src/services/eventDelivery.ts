@@ -5,11 +5,11 @@ import { db } from "../db/client.js";
 import { calendarAccounts, calendarDestinations, eventDeliveries, receivedEventBatches, sourceEvents } from "../db/schema/index.js";
 import { CalendarProviderError, providerStatus } from "../providers/errors.js";
 import { getProvider } from "../providers/registry.js";
-import type { CreateEventInput } from "../providers/types.js";
+import type { SourceEventInput } from "../providers/types.js";
 import { getCalendar } from "./calendars.js";
 
 export type SourceEventChange =
-  | { uid: string; version: number; operation: "upsert"; event: CreateEventInput }
+  | { uid: string; version: number; operation: "upsert"; event: SourceEventInput }
   | { uid: string; version: number; operation: "delete" };
 
 function requestError(statusCode: number, message: string) {
