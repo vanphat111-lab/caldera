@@ -6,6 +6,8 @@ Caldera accepts source event changes once and delivers them to the enabled calen
 
 Use `GET /v1/calendars?account_id=<account_id>` to get calendar IDs for a connected account. Each account can have one enabled destination.
 
+For iCloud, the calendar list includes `writeAccess` from CalDAV privileges. Choose a calendar marked `granted`. A calendar marked `denied` or `unknown` cannot be enabled until iCloud confirms write access.
+
 ```http
 PUT /v1/sync/destinations/<account_id>
 Content-Type: application/json
