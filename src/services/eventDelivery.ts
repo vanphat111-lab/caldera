@@ -47,6 +47,7 @@ export async function setDestination(endUserId: string, accountId: string, calen
     throw new CalendarProviderError("Provider calendar lookup failed", account.provider, 502);
   });
   if (!calendar.providerCalendarId) throw requestError(422, "Calendar has no provider ID");
+  if (calendar.writeAccess === "unknown") throw requestError(422, "Calendar write access could not be verified");
   if (calendar.readOnly) throw requestError(422, "Calendar is read-only");
 
   return db.transaction((tx) => {

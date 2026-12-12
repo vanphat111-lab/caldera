@@ -32,4 +32,6 @@ export const appleProvider: CalendarProvider = {
 export const caldavGenericProvider: CalendarProvider = {
   ...appleProvider,
   name: "caldav_generic",
+  listCalendars: (ctx) => listCalendars(ctx, false),
+  getCalendar: (ctx, id) => getCalendar(ctx, id, false),
 };

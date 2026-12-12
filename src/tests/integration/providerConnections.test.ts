@@ -18,14 +18,29 @@ vi.mock("googleapis", () => ({
   },
 }));
 
-vi.mock("tsdav", () => ({
+vi.mock("tsdav", async (importOriginal) => ({
+  ...await importOriginal<typeof import("tsdav")>(),
   DAVClient: class {
     constructor(options: { credentials: { username: string; password: string } }) {
       sdk.appleCredentials(options.credentials);
     }
     async login() {}
-    async fetchCalendars() {
-      return [{ url: "https://caldav.icloud.com/calendars/test/", displayName: "Apple calendar" }];
+    async fetchCalendars(options?: { projectedProps?: Record<string, boolean> }) {
+      const calendars = [
+        {
+          url: "https://caldav.icloud.com/calendars/test/",
+          displayName: "Apple calendar",
+          projectedProps: { currentUserPrivilegeSet: { privilege: [{ read: {} }, { write: {} }] } },
+        },
+        {
+          url: "https://caldav.icloud.com/calendars/shared/",
+          displayName: "Shared calendar",
+          projectedProps: { currentUserPrivilegeSet: { privilege: { read: {} } } },
+        },
+        { url: "https://caldav.icloud.com/calendars/unknown/", displayName: "Unverified calendar" },
+      ];
+      return options?.projectedProps?.currentUserPrivilegeSet ? calendars
+        : calendars.map(({ url, displayName }) => ({ url, displayName }));
     }
   },
 }));
@@ -177,6 +192,42 @@ describe("provider connections", () => {
     const stored = sqlite.prepare("SELECT access_token_enc FROM calendar_accounts WHERE id = ?")
       .get(accountId) as { access_token_enc: string };
     expect(decrypt(stored.access_token_enc)).toBe("password-new");
+  });
+
+  it("enables an iCloud destination only when CalDAV reports write privileges", async () => {
+    const account = await app.inject({
+      method: "POST", url: "/v1/auth/apple/connect", headers: headers("acl-user"),
+      payload: { email: "acl@icloud.com", appSpecificPassword: "fixture-password" },
+    });
+    expect(account.statusCode).toBe(200);
+    const accountId = account.json().account_id;
+    const list = await app.inject({
+      method: "GET", url: "/v1/calendars", headers: headers("acl-user"), query: { account_id: accountId },
+    });
+    expect(list.json().calendars).toMatchObject([
+      { readOnly: false, writeAccess: "granted" },
+      { readOnly: true, writeAccess: "denied" },
+      { readOnly: true, writeAccess: "unknown" },
+    ]);
+    const select = (path: string) => app.inject({
+      method: "PUT", url: `/v1/sync/destinations/${accountId}`, headers: headers("acl-user"),
+      payload: { calendar_id: `https://caldav.icloud.com/calendars/${path}/` },
+    });
+    expect((await select("test")).statusCode).toBe(200);
+    const denied = await select("shared");
+    expect(denied.statusCode).toBe(422);
+    expect(denied.json().message).toBe("Calendar is read-only");
+    const unknown = await select("unknown");
+    expect(unknown.statusCode).toBe(422);
+    expect(unknown.json().message).toBe("Calendar write access could not be verified");
+    expect((await select("missing")).statusCode).toBe(404);
+
+    const configured = await app.inject({
+      method: "GET", url: "/v1/sync/destinations", headers: headers("acl-user"),
+    });
+    expect(configured.json().destinations).toMatchObject([
+      { calendarId: "https://caldav.icloud.com/calendars/test/", enabled: true },
+    ]);
   });
 
   it("reuses the local ID of an existing iCloud connection after verifying credentials", async () => {

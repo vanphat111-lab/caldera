@@ -99,6 +99,7 @@ export interface UnifiedCalendar {
   color?: string;
   isPrimary: boolean;
   readOnly: boolean;
+  writeAccess?: "granted" | "denied" | "unknown";
   timezone?: string;
 }
 
