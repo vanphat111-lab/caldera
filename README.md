@@ -26,7 +26,7 @@ Caldera gives you a single vendor-neutral HTTP API in front of all three major c
 git clone https://github.com/7GMA/caldera.git
 cd caldera
 cp .env.example .env
-# edit .env — set CALDERA_ENCRYPTION_KEY, STATE_HMAC_SECRET, DATABASE_URL, PUBLIC_BASE_URL
+# edit .env — set CALDERA_ENCRYPTION_KEY, STATE_HMAC_SECRET, PUBLIC_BASE_URL
 # and at least GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET for a first test
 
 docker compose -f docker/docker-compose.yml up --build
@@ -59,13 +59,12 @@ open http://localhost:3000/docs
 pnpm install
 cp .env.example .env   # configure
 
-# run local postgres
-docker compose -f docker/docker-compose.yml up postgres -d
+# export the configured values for local development
+set -a
+. ./.env
+set +a
 
-# run migrations
-pnpm db:migrate
-
-# start dev server (hot reload)
+# start the dev server (applies SQLite migrations on startup)
 pnpm dev
 
 # typecheck + lint + test
@@ -77,7 +76,8 @@ pnpm typecheck && pnpm lint && pnpm test
 ## Architecture
 
 - **Node 22 + TypeScript 5** — Fastify 5, Zod, Drizzle ORM
-- **PostgreSQL 16** — tokens encrypted at rest (AES-256-GCM), job queue (pg-boss)
+- **SQLite** — persistent storage with WAL and foreign keys. Provider credentials use AES-256-GCM encryption.
+- **One service** — the API process runs periodic background tasks. Docker Compose stores SQLite in the `caldera-data` volume.
 - **Three provider adapters** — extracted from [Daily](https://github.com/7GMA/daily), hardened with retry/backoff, pagination, and incremental sync
 - **Three-tier identity** — application → api_key → end_user (Cronofy-compatible model)
 

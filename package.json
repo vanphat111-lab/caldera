@@ -1,12 +1,12 @@
 {
   "name": "caldera",
   "version": "0.1.0",
-  "description": "Open-source unified REST API for Google Calendar, Microsoft Outlook & Apple iCloud — self-hostable Cronofy alternative",
+  "description": "Open-source unified REST API for Google Calendar, Microsoft Outlook & Apple iCloud \u2014 self-hostable Cronofy alternative",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22.0.0",
-    "pnpm": ">=10.0.0"
+    "pnpm": ">=12.25.1"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -21,23 +21,22 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node --import tsx src/db/migrate.ts",
     "db:studio": "drizzle-kit studio",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "node --import tsx src/db/seed.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",
     "@fastify/helmet": "^13.0.1",
     "@fastify/swagger": "^9.4.0",
     "@fastify/swagger-ui": "^5.2.1",
+    "better-sqlite3": "^12.4.1",
     "drizzle-orm": "^0.42.0",
     "fastify": "^5.2.1",
     "fastify-plugin": "^5.1.0",
     "fastify-type-provider-zod": "^4.0.2",
     "googleapis": "^144.0.0",
     "ical.js": "^2.2.1",
-    "pg": "^8.14.0",
-    "pg-boss": "^10.1.5",
     "pino": "^9.7.0",
     "pino-http": "^10.4.0",
     "tsdav": "^2.1.8",
@@ -46,8 +45,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.14.1",
-    "@types/pg": "^8.11.11",
     "@types/uuid": "^10.0.0",
     "@typescript-eslint/eslint-plugin": "^8.30.1",
     "@typescript-eslint/parser": "^8.30.1",
@@ -60,11 +59,5 @@
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.58.2",
     "vitest": "^3.1.1"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@node-rs/argon2",
-      "esbuild"
-    ]
   }
 }

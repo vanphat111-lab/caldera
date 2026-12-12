@@ -1,7 +1,7 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { db } from "../db/client.js";
-import { calendars, calendarAccounts } from "../db/schema/index.js";
+import { calendars, calendarAccounts, endUsers, syncState } from "../db/schema/index.js";
 import { getProvider } from "../providers/registry.js";
 import { buildProviderContext } from "./accounts.js";
 import type { UnifiedCalendar } from "../providers/types.js";
@@ -56,4 +56,18 @@ export async function getCalendar(
   const ctx = await buildProviderContext(accountId, endUserId);
   const provider = getProvider(account.provider);
   return provider.getCalendar(ctx, calendarId);
+}
+
+/** Delete local calendar records and sync cursors for one user in an application. */
+export function deleteAllUserCalendars(applicationId: string, externalUserId: string): number {
+  return db.transaction((tx) => {
+    const ownedAccounts = tx
+      .select({ id: calendarAccounts.id })
+      .from(calendarAccounts)
+      .innerJoin(endUsers, eq(endUsers.id, calendarAccounts.endUserId))
+      .where(and(eq(endUsers.applicationId, applicationId), eq(endUsers.externalId, externalUserId)));
+
+    tx.delete(syncState).where(inArray(syncState.calendarAccountId, ownedAccounts)).run();
+    return tx.delete(calendars).where(inArray(calendars.calendarAccountId, ownedAccounts)).run().changes;
+  });
 }

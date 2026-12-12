@@ -1,29 +1,30 @@
-# ─── Stage 1: Builder ────────────────────────────────────────────────────────
-FROM node:22-alpine AS builder
+FROM node:22-bookworm-slim AS install
 WORKDIR /app
 
-RUN npm install -g pnpm
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
+RUN npm install -g pnpm@12.25.1
 
-COPY package.json pnpm-lock.yaml* ./
+ENV npm_config_nodedir=/usr/local \
+    npm_config_build_from_source=true
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+
+FROM install AS builder
 RUN pnpm install --frozen-lockfile
 
 COPY . .
 RUN pnpm build
 
-# ─── Stage 2: Production deps only ───────────────────────────────────────────
-FROM node:22-alpine AS deps
-WORKDIR /app
-
-RUN npm install -g pnpm
-
-COPY package.json pnpm-lock.yaml* ./
+FROM install AS deps
 RUN pnpm install --frozen-lockfile --prod
 
-# ─── Stage 3: Runtime ────────────────────────────────────────────────────────
 FROM gcr.io/distroless/nodejs22-debian12 AS runtime
 WORKDIR /app
 
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/src/db/migrations ./src/db/migrations
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 

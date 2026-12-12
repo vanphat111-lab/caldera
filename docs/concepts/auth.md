@@ -47,4 +47,4 @@ The format is: `version(1 byte) || iv(12 bytes) || auth_tag(16 bytes) || ciphert
 
 ## Token refresh
 
-A pg-boss cron job runs every minute, refreshing tokens expiring within 5 minutes. After 5 consecutive failures, the account status is set to `refresh_failed` and an outbound webhook `account.refresh_failed` is dispatched.
+The API process runs a background refresh task every minute for tokens expiring within five minutes. After five consecutive failures, it sets the account status to `refresh_failed`.

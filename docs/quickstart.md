@@ -21,7 +21,6 @@ Edit `.env` and set the required values:
 ```
 CALDERA_ENCRYPTION_KEY=<64-char hex — generate with: openssl rand -hex 32>
 STATE_HMAC_SECRET=<64-char hex — generate with: openssl rand -hex 32>
-DATABASE_URL=postgres://caldera:caldera@localhost:5432/caldera
 PUBLIC_BASE_URL=http://localhost:3000
 
 # At least one provider:
@@ -32,13 +31,15 @@ GOOGLE_CLIENT_SECRET=...
 ## 2. Start
 
 ```bash
-docker compose up --build
+docker compose -f docker/docker-compose.yml up -d --build
 ```
+
+SQLite migrations run at startup. Compose stores the database under `/data` in the `caldera-data` volume. Set `DATABASE_PATH` to use a different SQLite file when running outside Compose. An existing PostgreSQL database requires a separate data migration.
 
 ## 3. Create a tenant
 
 ```bash
-pnpm exec tsx scripts/seed.ts --name "My App" --email "me@example.com"
+docker compose -f docker/docker-compose.yml exec api /nodejs/bin/node dist/db/seed.js "My App" "me@example.com"
 # → api_key=cld_live_xxxxx
 export K=cld_live_xxxxx
 ```
