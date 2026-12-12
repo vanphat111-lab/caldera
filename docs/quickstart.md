@@ -11,7 +11,7 @@ Get Caldera running in under 5 minutes.
 ## 1. Clone and configure
 
 ```bash
-git clone https://github.com/7GMA/caldera.git
+git clone https://github.com/vanphat111-lab/caldera.git
 cd caldera
 cp .env.example .env
 ```
@@ -31,15 +31,24 @@ GOOGLE_CLIENT_SECRET=...
 ## 2. Start
 
 ```bash
-docker compose -f docker/docker-compose.yml up -d --build
+docker compose --env-file .env -f docker/docker-compose.yml up -d
 ```
 
+Compose uses the [published GHCR image](https://github.com/vanphat111-lab/caldera/pkgs/container/caldera). Set `CALDERA_IMAGE` in `.env` to pin a release such as `ghcr.io/vanphat111-lab/caldera:0.1.0`. Add `--pull always` to `up` to fetch an updated image. Set `CALDERA_HOST_PORT` to change the published port. Update `PUBLIC_BASE_URL` and any OAuth redirect URIs to match the address clients use.
+
 SQLite migrations run at startup. Compose stores the database under `/data` in the `caldera-data` volume. Set `DATABASE_PATH` to use a different SQLite file when running outside Compose. An existing PostgreSQL database requires a separate data migration.
+
+To test local source changes, build the image and select it for Compose.
+
+```bash
+docker build -f docker/Dockerfile -t caldera:local .
+CALDERA_IMAGE=caldera:local docker compose --env-file .env -f docker/docker-compose.yml up -d --pull never
+```
 
 ## 3. Create a tenant
 
 ```bash
-docker compose -f docker/docker-compose.yml exec api /nodejs/bin/node dist/db/seed.js "My App" "me@example.com"
+docker compose --env-file .env -f docker/docker-compose.yml exec api /nodejs/bin/node dist/db/seed.js "My App" "me@example.com"
 # → api_key=cld_live_xxxxx
 export K=cld_live_xxxxx
 ```
