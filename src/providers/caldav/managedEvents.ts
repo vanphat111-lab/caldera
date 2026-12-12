@@ -1,20 +1,20 @@
 import ICAL from "ical.js";
 import { CalendarProviderError } from "../errors.js";
-import type { CreateEventInput, ManagedEventChange, ProviderContext } from "../types.js";
+import type { SourceEventInput, ManagedEventChange, ProviderContext } from "../types.js";
 import { caldavEventColor } from "./colors.js";
 
-function encodeEvent(uid: string, input: CreateEventInput, version: number) {
+function encodeEvent(uid: string, input: SourceEventInput, version: number) {
   const calendar = new ICAL.Component("vcalendar");
   calendar.addPropertyWithValue("version", "2.0");
   calendar.addPropertyWithValue("prodid", "-//Caldera//EN");
   const event = new ICAL.Component("vevent");
-  const date = (value: CreateEventInput["start"]) => "date" in value
+  const date = (value: SourceEventInput["start"]) => "date" in value
     ? ICAL.Time.fromDateString(value.date)
     : ICAL.Time.fromJSDate(new Date(value.dateTime), true);
   event.addPropertyWithValue("uid", uid);
   event.addPropertyWithValue("dtstamp", ICAL.Time.fromJSDate(new Date(), true));
   event.addPropertyWithValue("dtstart", date(input.start));
-  event.addPropertyWithValue("dtend", date(input.end));
+  if (input.end) event.addPropertyWithValue("dtend", date(input.end));
   event.addPropertyWithValue("summary", input.title);
   event.addPropertyWithValue("sequence", Math.min(version, 2_147_483_647));
   event.addPropertyWithValue("transp", (input.transparency ?? "opaque").toUpperCase());

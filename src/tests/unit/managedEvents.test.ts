@@ -22,6 +22,7 @@ const change: ManagedEventChange = {
     sourceUrl: "https://school.example.test/course/123",
   },
 };
+const startOnly: ManagedEventChange = { ...change, event: { ...change.event!, end: undefined } };
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -39,11 +40,32 @@ describe("provider writes for managed events", () => {
       calendarId: "google-cal",
       requestBody: expect.objectContaining({
         id: change.stableId,
+        end: change.event?.end,
         colorId: "9",
         source: { title: "Source", url: change.event?.sourceUrl },
       }),
     }), expect.anything());
     expect(sdk.patch.mock.calls[1]?.[0]).toMatchObject({ calendarId: "google-cal", eventId: change.stableId });
+  });
+
+  it("sends Google a five-minute end when the source sends only a timed start", async () => {
+    sdk.patch.mockRejectedValueOnce({ response: { status: 404 } });
+    sdk.insert.mockResolvedValue({});
+    const event = { ...startOnly.event!, start: { dateTime: "2026-12-21T23:58:00+07:00", timeZone: "Asia/Ho_Chi_Minh" } };
+    await expect(writeGoogle(context, "google-cal", { ...startOnly, event })).resolves.toBe(change.stableId);
+    const end = { dateTime: "2026-12-21T17:03:00.000Z", timeZone: "Asia/Ho_Chi_Minh" };
+    expect(sdk.patch.mock.calls[0]?.[0].requestBody).toMatchObject({ end });
+    expect(sdk.insert.mock.calls[0]?.[0].requestBody).toMatchObject({ end });
+  });
+
+  it("uses the next exclusive date for an all-day event with only a start", async () => {
+    sdk.patch.mockResolvedValue({});
+    await writeGoogle(context, "google-cal", {
+      ...startOnly, event: { ...startOnly.event!, start: { date: "2026-12-31" } },
+    });
+    expect(sdk.patch.mock.calls[0]?.[0].requestBody).toMatchObject({
+      start: { date: "2026-12-31" }, end: { date: "2027-01-01" },
+    });
   });
 
   it("writes and deletes the same CalDAV resource, preserving UTC and escaped text", async () => {
@@ -70,7 +92,12 @@ describe("provider writes for managed events", () => {
     expect(saved.getFirstPropertyValue("url")).toBe(change.event?.sourceUrl);
     expect(saved.getFirstPropertyValue("color")).toBe("royalblue");
     expect((saved.getFirstPropertyValue("dtstart") as ICAL.Time).toJSDate().toISOString()).toBe("2026-12-21T00:00:00.000Z");
-    await writeApple(context, calendarId, { ...change, version: 2 });
+    expect(saved.hasProperty("dtend")).toBe(true);
+    await writeApple(context, calendarId, { ...startOnly, version: 2 });
+    const updated = new ICAL.Component(ICAL.parse(content!)).getFirstSubcomponent("vevent")!;
+    expect(updated.hasProperty("dtstart")).toBe(true);
+    expect(updated.hasProperty("dtend")).toBe(false);
+    expect(updated.hasProperty("duration")).toBe(false);
     await expect(writeApple(context, calendarId, { ...change, event: null })).resolves.toBeNull();
     expect(content).toBeUndefined();
     expect(dav.mock.calls.map(([, init]) => init.method)).toEqual(["GET", "PUT", "GET", "PUT", "GET", "DELETE"]);
@@ -96,6 +123,18 @@ describe("provider writes for managed events", () => {
     await expect(writeMicrosoft(context, "secondary", change)).rejects.toMatchObject({ statusCode: 409 });
     await expect(writeMicrosoft(context, "secondary", change)).resolves.toBe("remote");
     expect(requests.mock.calls.filter(([, options]) => options.method === "POST")).toHaveLength(1);
+  });
+
+  it("sends Outlook a five-minute end when the source sends only a timed start", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, options: RequestInit) => {
+      if (options.method !== "POST") return Response.json({ value: [] });
+      expect(JSON.parse(String(options.body))).toMatchObject({
+        start: { dateTime: "2026-12-21T00:00:00.000", timeZone: "UTC" },
+        end: { dateTime: "2026-12-21T00:05:00.000", timeZone: "UTC" },
+      });
+      return Response.json({ id: "outlook-deadline" }, { status: 201 });
+    }));
+    await expect(writeMicrosoft(context, "secondary", startOnly)).resolves.toBe("outlook-deadline");
   });
 
   it("creates an Outlook color category and preserves the user's existing categories", async () => {

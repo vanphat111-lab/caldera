@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import type { CreateEventInput } from "../../providers/types.js";
+import type { SourceEventInput } from "../../providers/types.js";
 import { calendarAccounts } from "./calendarAccounts.js";
 import { endUsers } from "./endUsers.js";
 
@@ -20,7 +20,7 @@ export const sourceEvents = sqliteTable("source_events", {
   source: text("source").notNull(),
   uid: text("uid").notNull(),
   version: integer("version").notNull(),
-  event: text("event", { mode: "json" }).$type<CreateEventInput>(),
+  event: text("event", { mode: "json" }).$type<SourceEventInput>(),
 }, (t) => [
   uniqueIndex("source_events_user_source_uid_idx").on(t.endUserId, t.source, t.uid),
 ]);

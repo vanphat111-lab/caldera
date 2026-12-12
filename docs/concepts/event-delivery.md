@@ -42,7 +42,9 @@ Content-Type: application/json
 }
 ```
 
-Send at most 100 changes with distinct UIDs per batch. Each UID has its own increasing positive version. An upsert carries the complete event. Both start and end are required. Use `{"date":"YYYY-MM-DD"}` for all-day events, with an exclusive end date. A delete explicitly removes a source event from the enabled destinations. Events absent from the batch retain their current state.
+Send at most 100 changes with distinct UIDs per batch. Each UID has its own increasing positive version. An upsert carries the complete event. `start` is required. Omit `end` for a deadline with only a start time. Caldera stores the event as supplied. iCloud/CalDAV writes `DTSTART` without `DTEND`. Google and Outlook send an end five minutes after a timed start.
+
+Use `{"date":"YYYY-MM-DD"}` for all-day events. An explicit end date is exclusive. With no end, CalDAV uses the standard one-day duration, and Google and Outlook receive the following date as the exclusive end. A delete explicitly removes a source event from the enabled destinations. Events absent from the batch retain their current state.
 
 Caldera returns `202` after SQLite commits. It keeps the current source events even if the user has yet to enable a destination. Replay the same batch ID and content if a response is lost. Reusing a batch ID or event version with different content returns `409`. Older event versions are ignored.
 

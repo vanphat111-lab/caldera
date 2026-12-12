@@ -139,4 +139,24 @@ describe("SQLite event delivery", () => {
     expect([...google.keys()][0]).not.toBe(previousId);
     expect(apple.size).toBe(1);
   });
+
+  it("stores a Moodle deadline without an end and still rejects an invalid explicit end", async () => {
+    const { createApplication } = await import("../../services/auth.js");
+    const tenant = await createApplication("Deadline fixture", "deadline@example.test");
+    const start = { dateTime: "2026-12-21T23:58:00+07:00", timeZone: "Asia/Ho_Chi_Minh" };
+    const event = { title: "Moodle deadline", start, color: "darkorange", transparency: "transparent" };
+    const submit = (batchId: string, data: Record<string, unknown>) => app.inject({
+      method: "PUT",
+      url: `/v1/sync/sources/uth/batches/${batchId}`,
+      headers: { authorization: `Bearer ${tenant.apiKeyPlaintext}`, "x-end-user-id": "student" },
+      payload: { changes: [{ uid: "moodle:deadline", version: 1, operation: "upsert", event: data }] },
+    });
+
+    expect((await submit("deadline", event)).statusCode).toBe(202);
+    expect((await submit("deadline", event)).json()).toEqual({ batch_id: "deadline", duplicate: true });
+    const stored = storage.sqlite.prepare("SELECT event FROM source_events WHERE uid = ?")
+      .get("moodle:deadline") as { event: string };
+    expect(JSON.parse(stored.event)).not.toHaveProperty("end");
+    expect((await submit("invalid", { ...event, end: start })).statusCode).toBe(400);
+  });
 });

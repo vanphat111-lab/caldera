@@ -1,6 +1,7 @@
 import type { calendar_v3 } from "googleapis";
 import { providerStatus } from "../errors.js";
 import type { ManagedEventChange, ProviderContext } from "../types.js";
+import { endOrDefault } from "../eventTimes.js";
 import { makeGoogleClient } from "./client.js";
 import { googleEventColor } from "./colors.js";
 
@@ -19,7 +20,7 @@ export async function writeManagedEvent(ctx: ProviderContext, calendarId: string
   const requestBody: calendar_v3.Schema$Event = {
     summary: event.title,
     start: event.start,
-    end: event.end,
+    end: endOrDefault(event),
     description: [event.description, event.sourceUrl].filter(Boolean).join("\n\n"),
     location: event.location?.displayName ?? "",
     transparency: event.transparency ?? "opaque",

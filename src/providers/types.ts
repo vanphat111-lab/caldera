@@ -165,11 +165,15 @@ export interface CreateEventInput {
 
 export type UpdateEventInput = Partial<CreateEventInput>;
 
+export type SourceEventInput = Omit<CreateEventInput, "end"> & {
+  end?: CreateEventInput["end"];
+};
+
 export interface ManagedEventChange {
   stableId: string;
   providerEventId: string | null;
   version: number;
-  event: CreateEventInput | null;
+  event: SourceEventInput | null;
 }
 
 // ─── List Options ────────────────────────────────────────────────────────────
