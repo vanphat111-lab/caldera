@@ -44,6 +44,7 @@ export const eventDeliveries = sqliteTable("event_deliveries", {
   leaseId: text("lease_id"),
   leaseUntil: integer("lease_until", { mode: "timestamp_ms" }),
   lastError: text("last_error"),
+  cleanupDeleted: integer("cleanup_deleted", { mode: "boolean" }).notNull().default(false),
 }, (t) => [
   primaryKey({ columns: [t.destinationId, t.sourceEventId] }),
   index("event_deliveries_next_attempt_idx").on(t.nextAttemptAt),

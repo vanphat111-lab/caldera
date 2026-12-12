@@ -4,6 +4,7 @@ import { watches, calendarAccounts, endUsers } from "../db/schema/index.js";
 import { getProvider } from "../providers/registry.js";
 import { buildProviderContext } from "../services/accounts.js";
 import { logger } from "../lib/logger.js";
+import { cleanupPhase } from "../services/calendarCleanupState.js";
 
 export async function renewExpiringWatches(): Promise<void> {
   const horizon = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h ahead
@@ -29,6 +30,8 @@ export async function renewExpiringWatches(): Promise<void> {
         .where(eq(calendarAccounts.id, w.accountId))
         .limit(1);
       if (!account) continue;
+      const phase = cleanupPhase(account.endUserId);
+      if (phase && phase !== "completed") continue;
 
       const [user] = await db
         .select({ id: endUsers.id })

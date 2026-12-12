@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, lte, ne, or } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte, ne, or } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { calendarAccounts, calendarDestinations, eventDeliveries, sourceEvents } from "../db/schema/index.js";
+import { calendarAccounts, calendarCleanups, calendarDestinations, eventDeliveries, sourceEvents } from "../db/schema/index.js";
 import { getProvider } from "../providers/registry.js";
 import { buildProviderContext } from "../services/accounts.js";
 import { providerStatus } from "../providers/errors.js";
+import { cleanupPhase } from "../services/calendarCleanupState.js";
 
 const LEASE_MS = 5 * 60_000;
 const MAX_PER_TICK = 20;
@@ -17,7 +18,10 @@ function claimDelivery() {
       event: sourceEvents,
       accountId: calendarAccounts.id,
       provider: calendarAccounts.provider,
+      accountStatus: calendarAccounts.status,
+      refreshable: isNotNull(calendarAccounts.refreshTokenEnc),
       calendarId: calendarDestinations.calendarId,
+      cleanupPhase: calendarCleanups.phase,
     }).from(eventDeliveries)
       .innerJoin(calendarDestinations, eq(calendarDestinations.id, eventDeliveries.destinationId))
       .innerJoin(calendarAccounts, eq(calendarAccounts.id, calendarDestinations.accountId))
@@ -25,9 +29,15 @@ function claimDelivery() {
         eq(sourceEvents.id, eventDeliveries.sourceEventId),
         eq(sourceEvents.endUserId, calendarAccounts.endUserId),
       ))
+      .leftJoin(calendarCleanups, eq(calendarCleanups.endUserId, sourceEvents.endUserId))
       .where(and(
-        eq(calendarDestinations.enabled, true),
-        ne(calendarAccounts.status, "revoked"),
+        or(
+          and(eq(calendarCleanups.phase, "deleting"), eq(eventDeliveries.cleanupDeleted, false)),
+          and(
+            or(isNull(calendarCleanups.phase), eq(calendarCleanups.phase, "completed")),
+            eq(calendarDestinations.enabled, true), ne(calendarAccounts.status, "revoked"),
+          ),
+        ),
         lte(eventDeliveries.nextAttemptAt, now),
         or(isNull(eventDeliveries.leaseUntil), lte(eventDeliveries.leaseUntil, now)),
       )).orderBy(asc(eventDeliveries.nextAttemptAt), asc(eventDeliveries.destinationId)).limit(1).get();
@@ -39,7 +49,7 @@ function claimDelivery() {
         eq(eventDeliveries.destinationId, row.delivery.destinationId),
         eq(eventDeliveries.sourceEventId, row.event.id),
       )).run();
-    return { ...row, leaseId };
+    return { ...row, leaseId, deleting: row.cleanupPhase === "deleting" };
   }, { behavior: "immediate" });
 }
 
@@ -54,10 +64,12 @@ function completeDelivery(
       .where(eq(sourceEvents.id, row.event.id)).get();
     if (!current) return;
     const hasNewVersion = current.version !== row.event.version;
+    const cleanupStarted = !row.deleting && cleanupPhase(row.event.endUserId) === "deleting";
     const success = "providerEventId" in result;
-    const attempts = success || hasNewVersion ? 0 : row.delivery.attempts + 1;
+    const superseded = hasNewVersion || cleanupStarted;
+    const attempts = success || superseded ? 0 : row.delivery.attempts + 1;
     const delay = Math.min(15_000 * 2 ** Math.min(attempts - 1, 8), 15 * 60_000);
-    const nextAttemptAt = hasNewVersion ? new Date()
+    const nextAttemptAt = superseded ? new Date()
       : !success && result.retryable ? new Date(Date.now() + delay) : null;
 
     tx.update(eventDeliveries).set({
@@ -65,8 +77,9 @@ function completeDelivery(
       leaseUntil: null,
       attempts,
       nextAttemptAt,
-      lastError: success || hasNewVersion ? null : result.lastError,
-      ...(success ? {
+      lastError: success || superseded ? null : result.lastError,
+      ...(success && row.deleting ? { cleanupDeleted: true } : {}),
+      ...(success && !row.deleting ? {
         providerEventId: result.providerEventId,
         appliedVersion: row.event.version,
         generation: row.delivery.generation + (row.event.event === null ? 1 : 0),
@@ -93,19 +106,26 @@ export async function dispatchEventDeliveries(): Promise<void> {
     let providerEventId: string | null;
     try {
       const context = await buildProviderContext(row.accountId, row.event.endUserId);
+      if (row.deleting && !context.accessToken) {
+        completeDelivery(row, { lastError: "credentials_missing", retryable: false });
+        continue;
+      }
       const stableId = createHash("sha256")
         .update(`${row.delivery.destinationId}:${row.event.id}:${row.delivery.generation}`).digest("hex");
       providerEventId = await provider.writeManagedEvent(context, row.calendarId, {
         stableId,
         providerEventId: row.delivery.providerEventId,
         version: row.event.version,
-        event: row.event.event,
+        event: row.deleting ? null : row.event.event,
       });
     } catch (error) {
       const status = providerStatus(error);
+      const canRefresh = row.accountStatus === "active" && row.refreshable
+        && ["google", "microsoft"].includes(row.provider);
       completeDelivery(row, {
         lastError: status ? `provider_${status}` : "provider_unavailable",
-        retryable: status === undefined || status >= 500 || [401, 408, 409, 412, 425, 429].includes(status),
+        retryable: status === undefined || status >= 500 || [408, 409, 412, 425, 429].includes(status)
+          || (status === 401 && (!row.deleting || Boolean(canRefresh))),
       });
       continue;
     }

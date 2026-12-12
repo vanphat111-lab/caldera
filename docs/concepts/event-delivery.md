@@ -50,6 +50,18 @@ Caldera returns `202` after SQLite commits. It keeps the current source events e
 
 Delivery retries are tracked separately per calendar. Fix the account permissions and select the same calendar again to restart deliveries blocked by a permanent provider error.
 
+## Delete all synced events and disconnect
+
+Send `DELETE /v1/sync/calendars` with the same API key and `X-End-User-Id` used for batches. Caldera stores the cleanup request and returns `202` with a `Location` header. Poll `GET /v1/sync/calendars/cleanup` until `status` is `completed`. A repeated delete after completion returns `200` if there is no new data to remove.
+
+Caldera deletes tracked events from all of the user's destinations, including paused and previously selected calendars. Personal events and the destination calendars themselves are preserved. It stops tracked provider watches, handles credentials, and then purges the user's local calendar data and connections. Batch receipts are retained so replaying an accepted batch does not recreate events. New batches and destination changes return `409` while cleanup is in progress. `DELETE /v1/accounts/<account_id>` returns `409` for an account with tracked deliveries so Caldera can keep the information needed to find those events.
+
+The status response counts pending and failed event copies across destinations. `blocked_accounts` identifies provider connections that require attention. `last_error` reports watch or credential cleanup failures, and `credentials` gives the outcome for each account. Transient provider failures are retried. If a provider has removed access, restore permissions or reconnect that same account during `deleting`. Call `DELETE /v1/sync/calendars` again to retry blocked deletions. Caldera keeps the affected event mappings until the provider confirms deletion.
+
+- Google revokes the OAuth grant when the account is no longer connected to another Caldera user. `shared_grant_retained` means another connection still uses the grant. [Google OAuth revocation](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke)
+- iCloud and other CalDAV providers return `manual_required` after Caldera removes the stored credential. Revoke the app-specific password from the provider account if the grant should also be removed there. [Apple app-specific passwords](https://support.apple.com/en-us/102654)
+- Microsoft returns `manual_required` after Caldera removes its local OAuth credentials. Remove the app's consent in Microsoft if the grant should also be removed there. [Microsoft Entra app permissions](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-application-permissions)
+
 ## Event colors
 
 Send the optional `color` field as an opaque CSS color. UTHCalendar's existing names (`royalblue`, `crimson`, and `darkorange`) work directly. Hex values and numeric `rgb()` or `hsl()` values also work. Invalid, translucent, and context-dependent colors use the provider's default.

@@ -4,6 +4,7 @@ import { renewExpiringWatches } from "./watchRenew.js";
 import { pollCalDAVAccounts } from "./calDavPoll.js";
 import { dispatchPendingWebhooks } from "./outboundWebhookDispatcher.js";
 import { dispatchEventDeliveries } from "./eventDelivery.js";
+import { processCalendarCleanups } from "../services/calendarCleanup.js";
 
 function startTask(name: string, intervalMs: number, run: () => Promise<void>) {
   let timer: ReturnType<typeof setTimeout>;
@@ -31,6 +32,7 @@ function startTask(name: string, intervalMs: number, run: () => Promise<void>) {
 export function startWorkers(): () => Promise<void> {
   const tasks = [
     startTask("event-delivery", 1_000, dispatchEventDeliveries),
+    startTask("calendar-cleanup", 1_000, processCalendarCleanups),
     startTask("token-refresh", 60_000, runTokenRefresh),
     startTask("watch-renew", 300_000, renewExpiringWatches),
     startTask("caldav-poll", 60_000, pollCalDAVAccounts),
